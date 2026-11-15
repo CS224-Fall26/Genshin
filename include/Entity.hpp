@@ -2,7 +2,6 @@
 #include <SFML/Graphics.hpp>
 #include "Element.hpp"
 
-// Base class for everything in the arena. Abstract (pure virtual update/draw).
 class Entity {
 protected:
     sf::Vector2f position;
@@ -16,7 +15,7 @@ public:
     virtual void update(float dt) = 0;
     virtual void draw(sf::RenderWindow& window) = 0;
 
-    // function overloading
+    
     virtual void takeDamage(int amount);
     virtual void takeDamage(int amount, const Element& element);
 

@@ -2,7 +2,7 @@
 
 enum class WeaponType { Catalyst, Sword };
 
-// Owned by a Character (composition)
+// composition
 class Weapon {
 private:
     WeaponType type;
@@ -14,3 +14,6 @@ public:
 
     Weapon& operator+=(int bonus);   // upgrade the damage
 };
+
+
+

@@ -4,15 +4,15 @@
 
 class Character;
 
-// Base enemy. Abstract (update/draw still pure virtual from Entity).
+
 class Enemy : public Entity {
 protected:
-    Character* target;        // association: points to a character, does not own it
+    Character* target;        // association
     int damage;
     float speed;
     Element lastElement;      // last element that hit this enemy
     float lastElementTimer;   // time left to combine it with another element
-    float prismTimer;         // time left of Stellar-Conduct (extra damage taken)
+    float prismTimer;         
     static int enemyCount;
 public:
     Enemy(sf::Vector2f position, int maxHp, int damage, float speed);

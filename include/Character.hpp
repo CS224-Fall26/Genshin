@@ -8,27 +8,37 @@
 
 class Enemy;
 
-// Playable character. Still abstract: each of the 4 characters writes its own useSkill().
+
 class Character : public Entity {
-protected:
-    std::string name;
-    Element element;
-    Weapon weapon;          // composition: dies with the character
-    float skillCooldown;    // seconds between skill uses
-    float skillTimer;       // time left until the skill is ready
-public:
-    Character(std::string name, Element element, Weapon weapon, sf::Vector2f position, int maxHp, float skillCooldown);
-    virtual ~Character();
+    protected:
+        std::string name;
+        Element element;
+        Weapon weapon;          // composition
+        float skillCooldown;    // seconds between skill uses
+        float skillTimer;       // time left until the skill is ready
+        sf::Texture texture;     // the image data
+        sf::Sprite sprite;       // what is drawn
+    public:
+        Character(std::string name, Element element, Weapon weapon, sf::Vector2f position, int maxHp, float skillCooldown, const std::string& imagePath);
+        virtual ~Character();
 
-    virtual void useSkill(std::vector<Enemy*>& enemies) = 0;
+        void update(float dt) override;
+        void draw(sf::RenderWindow& window) override;
 
-    // function overloading
-    void attack(Enemy& target);
-    void attack(Enemy& target, const Element& element);
+        Character(const Character&) = delete;              
+        Character& operator=(const Character&) = delete;
 
-    bool skillReady() const;
-    std::string getName() const;
-    Element getElement() const;
+        virtual void useSkill(std::vector<Enemy*>& enemies) = 0;
+        virtual void gainBeacon();
 
-    friend std::ostream& operator<<(std::ostream& os, const Character& c);
+        // function overloading
+        void attack(Enemy& target);
+        void attack(Enemy& target, const Element& element);
+
+        virtual void chargedAttack(Enemy& target);   
+        bool skillReady() const;
+        std::string getName() const;
+        Element getElement() const;
+
+        friend std::ostream& operator<<(std::ostream& os, const Character& c);
 };
