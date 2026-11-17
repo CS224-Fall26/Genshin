@@ -30,6 +30,7 @@ class Character : public Entity {
 
         virtual void useSkill(std::vector<Enemy*>& enemies) = 0;
         virtual void gainBeacon();
+        virtual void tickSkill(float dt, std::vector<Enemy*>& enemies);
 
         // function overloading
         void attack(Enemy& target);
