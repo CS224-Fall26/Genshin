@@ -1,8 +1,9 @@
 #pragma once
 #include "Enemy.hpp"
 
-// large, high HP, strong attack and a special move (after wave 3)
-class Boss : public Enemy {
+class Boss: public Enemy{
+private:
+    float specialTimer;
 public:
     Boss(sf::Vector2f position);
     void update(float dt) override;
