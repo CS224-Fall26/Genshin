@@ -63,3 +63,5 @@ ostream& operator<<(ostream& os, const Character& c){
     os << c.name << " (" << c.element.getName() << ") HP: " << c.hp;
     return os;
 }
+
+void Character::tickSkill(float dt, std::vector<Enemy*>& enemies){}
