@@ -7,7 +7,7 @@ Mitya::Mitya(sf::Vector2f position): Character("Mitya", Element(ElementType::Ele
 Mitya::Mitya(): Mitya(sf::Vector2f{0.f, 0.f}){}
 
 void Mitya::useSkill(std::vector<Enemy*>& enemies){
-    if (!skillReady){
+    if (!skillReady()){
         return;
     }
     gainBeacon();
@@ -30,4 +30,8 @@ void Mitya::gainBeacon(){
         gradientBeacons++;   // a beacon is only gained when stellar-conduct reaction occurs, max 4 beacons can be generated
     }
     
+}
+
+int Mitya::getBeacons() const {
+    return gradientBeacons;
 }

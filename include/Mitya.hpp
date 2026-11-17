@@ -13,5 +13,6 @@ class Mitya : public Character {
         void useSkill(std::vector<Enemy*>& enemies) override;
         void chargedAttack(Enemy& target) override;  
         void gainBeacon() override;
+        int getBeacons() const; 
         
 };

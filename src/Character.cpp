@@ -7,6 +7,11 @@ Character::Character(string name, Element element, Weapon weapon, sf::Vector2f p
     if (!texture.loadFromFile(imagePath))
         std::cout << "Could not load " << imagePath << std::endl;
     sprite.setTexture(texture, true);
+
+    sf::Vector2u size = texture.getSize();           
+    sprite.setOrigin({size.x / 2.f, size.y / 2.f});  
+
+    sprite.setScale({0.25f, 0.25f});
 }
 
 Character::~Character(){}

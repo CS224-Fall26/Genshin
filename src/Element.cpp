@@ -1,4 +1,3 @@
-//element = type of an attack (none, electro, cryo) + the reaction rule
 #include "Element.hpp"
 using namespace std;
 

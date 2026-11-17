@@ -24,6 +24,7 @@ void Enemy::updateTimers(float dt){
     if (lastElementTimer <= 0.0f) {
         lastElementTimer = 0.0f;
         lastElement = Element(ElementType::None);
+
     }
     prismTimer = prismTimer - dt;
     if (prismTimer < 0.0f) {
@@ -105,13 +106,13 @@ void Enemy::takeDamage(int amount, const Element& element){
     ElementType incomingType = element.getType();
 
     if (reaction(element)) {
-        prismTimer = 4.0f;
+        prismTimer = 5.0f;
         lastElement = Element(ElementType::None);
         lastElementTimer = 0.0f;
     }
     else if (incomingType != ElementType::None) {
         lastElement = element;
-        lastElementTimer = 2.0f;
+        lastElementTimer = 4.0f;
     }
 
     if (hasPrism()) {
