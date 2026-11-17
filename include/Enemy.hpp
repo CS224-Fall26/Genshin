@@ -5,7 +5,6 @@
 class Character;
 
 
-
 class Enemy : public Entity{
 protected:
     Character* target;

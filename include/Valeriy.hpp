@@ -1,7 +1,6 @@
 #pragma once
 #include "Character.hpp"
 
-// Electro, Sword 
 class Valeriy : public Character {
 public:
     Valeriy(sf::Vector2f position);

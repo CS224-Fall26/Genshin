@@ -1,7 +1,7 @@
 #pragma once
 #include "Enemy.hpp"
 
-// faster, close range, keeps chasing
+// is faster, only attacks in close range, keeps chasing
 class Goblin : public Enemy {
 public:
     Goblin(sf::Vector2f position);

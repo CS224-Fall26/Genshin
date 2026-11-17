@@ -1,7 +1,6 @@
 #pragma once
 #include "Character.hpp"
 
-// Electro, Catalyst 
 class YaeMiko : public Character {
 public:
     YaeMiko(sf::Vector2f position);
