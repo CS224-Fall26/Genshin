@@ -28,7 +28,7 @@ void Odette::tickSkill(float dt, std::vector<Enemy*>& enemies){
             if (enemy->isAlive()){
                 float dx = enemy->getPosition().x - position.x;
                 float dy = enemy->getPosition().y - position.y;
-                if (dx*dx + dy*dy <= 150.f * 150.f){
+                if (dx*dx + dy*dy <= 200.f * 200.f){
                     enemy->takeDamage(10, element);
 
                 }

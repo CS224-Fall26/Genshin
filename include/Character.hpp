@@ -22,8 +22,8 @@ class Character : public Entity {
         Character(std::string name, Element element, Weapon weapon, sf::Vector2f position, int maxHp, float skillCooldown, const std::string& imagePath);
         virtual ~Character();
 
-        void update(float dt) override;
-        void draw(sf::RenderWindow& window) override;
+        void update(float dt);
+        void draw(sf::RenderWindow& window);
 
         Character(const Character&) = delete;              
         Character& operator=(const Character&) = delete;

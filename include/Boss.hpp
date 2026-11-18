@@ -6,7 +6,7 @@ private:
     float specialTimer;
 public:
     Boss(sf::Vector2f position);
-    void update(float dt) override;
-    void draw(sf::RenderWindow& window) override;
+    void update(float dt);
+    void draw(sf::RenderWindow& window);
     void specialMove();
 };

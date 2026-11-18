@@ -10,6 +10,6 @@ class Odette : public Character {
     public:
         Odette(sf::Vector2f position);
         Odette();
-        void useSkill(std::vector<Enemy*>& enemies) override;
+        void useSkill(std::vector<Enemy*>& enemies);
         void tickSkill(float dt, std::vector<Enemy*>& enemies) override;
 };
