@@ -9,7 +9,7 @@ using namespace std;
 Character* CharacterFactory::create(const string& name, sf::Vector2f position){
     string lower = name;
     for (size_t i = 0; i < lower.size(); i++){
-        lower[i] = (char)tolower((unsigned char)lower[i]);
+        lower[i] = tolower(lower[i]);
     }
 
     if (lower == "mitya") return new Mitya(position);
