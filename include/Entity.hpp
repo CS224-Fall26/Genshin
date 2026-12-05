@@ -15,7 +15,7 @@ public:
     virtual void update(float dt) = 0;
     virtual void draw(sf::RenderWindow& window) = 0;
 
-    
+    void heal(int amount);
     virtual void takeDamage(int amount);
     virtual void takeDamage(int amount, const Element& element);
 

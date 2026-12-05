@@ -14,8 +14,8 @@ Character* CharacterFactory::create(const string& name, sf::Vector2f position){
 
     if (lower == "mitya") return new Mitya(position);
     if (lower == "odette") return new Odette(position);
-    // if (lower == "valeriy") return new Valeriy(position);
-    // if (lower == "yaemiko" || lower == "yae miko") return new YaeMiko(position);
+    if (lower == "valeriy") return new Valeriy(position);
+    if (lower == "yaemiko" || lower == "yae miko") return new YaeMiko(position);
 
     return nullptr;
 }

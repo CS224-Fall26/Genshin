@@ -1,4 +1,4 @@
-# Builds the test arena (Mitya + Odette vs one Boss).
+# Builds the test arena (Party vs one Boss).
 #   make        -> builds ./game_test (game_test.exe on Windows)
 #   make run    -> builds and runs it from the project root (so assets/ is found)
 #   make clean
@@ -15,6 +15,8 @@ SRC := src/Boss.cpp \
        src/Entity.cpp \
        src/Mitya.cpp \
        src/Odette.cpp \
+       src/YaeMiko.cpp \
+       src/Valeriy.cpp \
        src/Party.cpp \
        src/Weapon.cpp \
        src/main.cpp \

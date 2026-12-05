@@ -7,6 +7,17 @@ Entity::Entity(sf::Vector2f position, int maxHp) :position(position), hp(maxHp),
     entityCount++;
 }
 
+
+void Entity::heal(int amount){  
+    if (amount <= 0 || !isAlive()){ 
+        return;
+    }
+    hp += amount;
+    if (hp > maxHp){ 
+        hp = maxHp;  
+    }            
+}
+
 void Entity::takeDamage(int amount){
     hp -= amount;
     if (hp < 0){

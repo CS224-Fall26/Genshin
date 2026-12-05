@@ -6,7 +6,7 @@
 // esc for quitting
 // space for normal attack
 // reaction: stellar-conduct only happens when the 2 elements are applied within 4 secs of eachother
-// 1 = Mitya, 2 = Odette
+// 1 = Mitya, 2 = Odette, 3 = Yaemiko, 4 = Valeriy
 
 #include <SFML/Graphics.hpp>
 #include <cmath>
@@ -26,11 +26,13 @@
 #include "Mitya.hpp"
 #include "Odette.hpp"
 #include "Party.hpp"
+#include "YaeMiko.hpp"
+#include "Valeriy.hpp"
 
 namespace {
 constexpr unsigned WIN_W = 1280;
 constexpr unsigned WIN_H = 720;
-constexpr float ATTACK_RANGE = 150.f;     // how close the active character must be to hit the boss
+constexpr float ATTACK_RANGE = 200.f;     // how close the active character must be to hit the boss
 constexpr float ACTION_COOLDOWN = 0.35f;  
 constexpr bool DRAW_SPRITES = true;
 
@@ -54,25 +56,37 @@ struct Scene {
     Party party;
     Mitya* mitya;
     Odette* odette;
+    YaeMiko* yaemiko;
+    Valeriy* valeriy;
     Boss* boss;
     std::vector<Enemy*> enemies;
     int bossMaxHp;
     bool bossHadPrism;
     float actionCd;
 
-    Scene() : mitya(nullptr), odette(nullptr), boss(nullptr), bossMaxHp(0), bossHadPrism(false), actionCd(0.f){
+    Scene() : mitya(nullptr), odette(nullptr), yaemiko(nullptr), valeriy(nullptr), boss(nullptr), bossMaxHp(0), bossHadPrism(false), actionCd(0.f){
         Character* m = CharacterFactory::create("mitya", sf::Vector2f{300.f, 300.f});
         Character* o = CharacterFactory::create("odette", sf::Vector2f{300.f, 420.f});
-        if (!m || !o){
+        Character* y = CharacterFactory::create("yaemiko", sf::Vector2f{300.f, 540.f});
+        Character* v = CharacterFactory::create("valeriy", sf::Vector2f{200.f, 420.f});
+
+        if (!m || !o || !y || !v){
             delete m;
             delete o;
-            throw std::runtime_error("CharacterFactory could not build mitya/odette");
+            delete y;
+            delete v;
+            throw std::runtime_error("CharacterFactory could not build mitya/odette/yaemiko/valeriy");
         }
         mitya = dynamic_cast<Mitya*>(m);
         odette = dynamic_cast<Odette*>(o);
+        yaemiko = dynamic_cast<YaeMiko*>(y);
+        valeriy = dynamic_cast<Valeriy*>(v);
+
 
         party.addMember(m);
         party.addMember(o);
+        party.addMember(y);
+        party.addMember(v);
 
         boss = new Boss(sf::Vector2f{950.f, 360.f});
         bossMaxHp = boss->getHp();
@@ -81,7 +95,8 @@ struct Scene {
     }
 
     ~Scene(){
-        for (int i = 0; i < party.getSize(); i++) delete party.getMember(i);
+        for (int i = 0; i < party.getSize(); i++) 
+        delete party.getMember(i);
         delete boss;
     }
 
@@ -105,6 +120,15 @@ void switchTo(Scene& s, int index){
     else if (s.party.getMember(index) && !s.party.getMember(index)->isAlive()){
         say(s.party.getMember(index)->getName() + " is defeated, can't switch");
     }
+
+    if (after != before){
+    if (before){
+        after->addShield(before->getShield(), 40);   
+        before->clearShield();                      
+    }
+    retarget(s);
+    say("Switched to " + after->getName());
+}
 }
 
 bool inRange(Scene& s, Character* c){
@@ -225,8 +249,8 @@ void drawCharacter(sf::RenderWindow& w, Character* c, bool active){
     
 
     if (active){
-        sf::CircleShape marker(150.f);
-        marker.setOrigin(sf::Vector2f{150.f, 150.f});
+        sf::CircleShape marker(ATTACK_RANGE);
+        marker.setOrigin(sf::Vector2f{ATTACK_RANGE, ATTACK_RANGE});
         marker.setPosition(c->getPosition());
         marker.setFillColor(sf::Color::Transparent);
         marker.setOutlineColor(sf::Color::White);
@@ -265,9 +289,10 @@ int main(){
     enum class State { Playing, Won, Lost };
     State state = State::Playing;
 
-    say("Fight started: Mitya + Odette vs Boss. Walk up to the boss (WASD).");
+    say("Fight started: Walk up to the boss (WASD).");
 
     sf::Clock clock;
+    
     while (window.isOpen()){
         float dt = clock.restart().asSeconds();
         if (dt > 0.1f){
@@ -294,6 +319,9 @@ int main(){
                     Scene& s = *scene;
                     if (key->code == sf::Keyboard::Key::Num1) switchTo(s, 0);
                     else if (key->code == sf::Keyboard::Key::Num2) switchTo(s, 1);
+                    else if (key->code == sf::Keyboard::Key::Num3) switchTo(s, 2);
+                    else if (key->code == sf::Keyboard::Key::Num4) switchTo(s, 3);
+
                     else if (key->code == sf::Keyboard::Key::E) useSkill(s);
                     else if (s.actionCd <= 0.f){
                         if (key->code == sf::Keyboard::Key::Space){
@@ -329,6 +357,16 @@ int main(){
                 if (c->isAlive()){
                     c->tickSkill(dt, s.enemies);
                 } 
+            }
+            if (active){
+                for (int i = 0; i < s.party.getSize(); i++){
+                    Character* c = s.party.getMember(i);
+                    if (c->isAlive()){
+                        c->tickSupport(dt, *active);
+                    }
+
+
+                }
             }
 
             s.boss->update(dt);
