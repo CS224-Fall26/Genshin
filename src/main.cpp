@@ -10,12 +10,9 @@
 
 #include <SFML/Graphics.hpp>
 #include <cmath>
-#include <deque>
 #include <iostream>
-#include <memory>
 #include <optional>
 #include <sstream>
-#include <stdexcept>
 #include <string>
 #include <vector>
 #include "Boss.hpp"
@@ -24,25 +21,23 @@
 #include "Entity.hpp"
 #include "Enemy.hpp"
 #include "Mitya.hpp"
-#include "Odette.hpp"
 #include "Party.hpp"
-#include "YaeMiko.hpp"
-#include "Valeriy.hpp"
 
-namespace {
-constexpr unsigned WIN_W = 1280;
-constexpr unsigned WIN_H = 720;
-constexpr float ATTACK_RANGE = 200.f;     // how close the active character must be to hit the boss
-constexpr float ACTION_COOLDOWN = 0.35f;  
-constexpr bool DRAW_SPRITES = true;
+const unsigned WIN_W = 1280;
+const unsigned WIN_H = 720;
+const float ATTACK_RANGE = 200.f;     // how close the active character must be to hit the boss
+const float ACTION_COOLDOWN = 0.35f;
+const bool DRAW_SPRITES = true;
 
 // message log
-std::deque<std::string> g_log;
+std::vector<std::string> g_log;
 
 void say(const std::string& message){
     std::cout << message << std::endl;
     g_log.push_back(message);
-    while (g_log.size() > 9) g_log.pop_front();
+    if (g_log.size() > 9){
+        g_log.erase(g_log.begin());
+    }
 }
 
 float distanceBetween(sf::Vector2f a, sf::Vector2f b){
@@ -51,60 +46,56 @@ float distanceBetween(sf::Vector2f a, sf::Vector2f b){
     return std::sqrt(dx * dx + dy * dy);
 }
 
-// scene
-struct Scene {
+class Scene{
+private:
+    Character* characters[Party::MAX_MEMBERS];
+    void deleteFighters(){
+        delete boss;
+        for (Character* character : characters){
+            delete character;
+        }
+    }
+public:
     Party party;
     Mitya* mitya;
-    Odette* odette;
-    YaeMiko* yaemiko;
-    Valeriy* valeriy;
     Boss* boss;
     std::vector<Enemy*> enemies;
     int bossMaxHp;
-    bool bossHadPrism;
-    float actionCd;
+    bool ifbossPrism;
+    float actionCool;
+    Scene() : characters{}, mitya(nullptr), boss(nullptr), bossMaxHp(0), ifbossPrism(false), actionCool(0.f){
+        try{
+            characters[0] = CharacterFactory::create("mitya", sf::Vector2f{300.f, 300.f});
+            characters[1] = CharacterFactory::create("odette", sf::Vector2f{300.f, 420.f});
+            characters[2] = CharacterFactory::create("yaemiko", sf::Vector2f{300.f, 540.f});
+            characters[3] = CharacterFactory::create("valeriy", sf::Vector2f{200.f, 420.f});
 
-    Scene() : mitya(nullptr), odette(nullptr), yaemiko(nullptr), valeriy(nullptr), boss(nullptr), bossMaxHp(0), bossHadPrism(false), actionCd(0.f){
-        Character* m = CharacterFactory::create("mitya", sf::Vector2f{300.f, 300.f});
-        Character* o = CharacterFactory::create("odette", sf::Vector2f{300.f, 420.f});
-        Character* y = CharacterFactory::create("yaemiko", sf::Vector2f{300.f, 540.f});
-        Character* v = CharacterFactory::create("valeriy", sf::Vector2f{200.f, 420.f});
+            for (Character* character : characters){
+                if (!party.addMember(character)){
+                    throw std::string("Could not add all four characters to the party");
+                }
+            }
 
-        if (!m || !o || !y || !v){
-            delete m;
-            delete o;
-            delete y;
-            delete v;
-            throw std::runtime_error("CharacterFactory could not build mitya/odette/yaemiko/valeriy");
+            // The factory returns Character* and We need Mitya* to read his beacons.
+            mitya = dynamic_cast<Mitya*>(characters[0]);
+            if (!mitya){
+                throw std::string("CharacterFactory did not build Mitya for the first party slot");
+            }
+            boss = new Boss(sf::Vector2f{950.f, 360.f});
+            bossMaxHp = boss->getHp();
+            boss->setTarget(party.getActive());
+            enemies.push_back(boss);
         }
-        mitya = dynamic_cast<Mitya*>(m);
-        odette = dynamic_cast<Odette*>(o);
-        yaemiko = dynamic_cast<YaeMiko*>(y);
-        valeriy = dynamic_cast<Valeriy*>(v);
-
-
-        party.addMember(m);
-        party.addMember(o);
-        party.addMember(y);
-        party.addMember(v);
-
-        boss = new Boss(sf::Vector2f{950.f, 360.f});
-        bossMaxHp = boss->getHp();
-        boss->setTarget(party.getActive());
-        enemies.push_back(boss);
+        catch (...){
+            deleteFighters();
+            throw;
+        }
     }
-
     ~Scene(){
-        for (int i = 0; i < party.getSize(); i++) 
-        delete party.getMember(i);
-        delete boss;
+        deleteFighters();
     }
-
-    Scene(const Scene&) = delete;
-    Scene& operator=(const Scene&) = delete;
 };
 
-// actions
 void retarget(Scene& s){
     s.boss->setTarget(s.party.getActive());
 }
@@ -114,21 +105,16 @@ void switchTo(Scene& s, int index){
     s.party.switchTo(index);
     Character* after = s.party.getActive();
     if (after != before){
+        if (before){
+            after->addShield(before->getShield(), 40);
+            before->clearShield();
+        }
         retarget(s);
         say("Switched to " + after->getName());
     }
     else if (s.party.getMember(index) && !s.party.getMember(index)->isAlive()){
         say(s.party.getMember(index)->getName() + " is defeated, can't switch");
     }
-
-    if (after != before){
-    if (before){
-        after->addShield(before->getShield(), 40);   
-        before->clearShield();                      
-    }
-    retarget(s);
-    say("Switched to " + after->getName());
-}
 }
 
 bool inRange(Scene& s, Character* c){
@@ -188,20 +174,22 @@ void useSkill(Scene& s){
 // mitya gains beacons after stellar-conduct
 void checkReaction(Scene& s){
     bool prismNow = s.boss->hasPrism();
-    if (prismNow && !s.bossHadPrism){
+    if (prismNow && !s.ifbossPrism){
         say("STELLAR-CONDUCT! Boss has a prism (x2 damage for 4s)");
         if (s.mitya->isAlive()){
             s.mitya->gainBeacon();
             say("  Mitya gained a beacon: " + std::to_string(s.mitya->getBeacons()) + "/" + std::to_string(Mitya::MAX_BEACONS));
         }
     }
-    s.bossHadPrism = prismNow;
+    s.ifbossPrism = prismNow;
 }
 
 // drawing helpers
 void drawText(sf::RenderWindow& w, const sf::Font* font, const std::string& str, float x, float y,
-              unsigned size, sf::Color color = sf::Color::White){
-    if (!font) return;
+                     unsigned size, sf::Color color = sf::Color::White){
+    if (!font){ //if nullptr, eg font not loaded
+        return;
+    }
     sf::Text text(*font, str, size);
     text.setPosition(sf::Vector2f{x, y});
     text.setFillColor(color);
@@ -209,9 +197,15 @@ void drawText(sf::RenderWindow& w, const sf::Font* font, const std::string& str,
 }
 
 void drawBar(sf::RenderWindow& w, float x, float y, float width, float height, float fraction, sf::Color fill){
-    if (fraction < 0.f) fraction = 0.f;
-    if (fraction > 1.f) fraction = 1.f;
+    // Keep the filled part between empty (0) and full (1).
+    if (fraction < 0.f){
+        fraction = 0.f;
+    }
+    if (fraction > 1.f){
+        fraction = 1.f;
+    }
 
+    // Draw a full gray background, then draw a colored rectangle over the filled part.
     sf::RectangleShape back(sf::Vector2f{width, height});
     back.setPosition(sf::Vector2f{x, y});
     back.setFillColor(sf::Color(45, 45, 45));
@@ -223,32 +217,39 @@ void drawBar(sf::RenderWindow& w, float x, float y, float width, float height, f
     w.draw(front);
 }
 
+// sf::Color takes red, green, and blue values in that order.
 sf::Color elementColor(const Element& e){
-    if (e.getType() == ElementType::Electro) return sf::Color(175, 105, 255);
-    if (e.getType() == ElementType::Cryo)    return sf::Color(130, 225, 255);
+    if (e.getType() == ElementType::Electro){
+        return sf::Color(175, 105, 255);
+    }
+    if (e.getType() == ElementType::Cryo){
+        return sf::Color(130, 225, 255);
+    }
     return sf::Color(200, 200, 200);
 }
 
 void drawCharacter(sf::RenderWindow& w, Character* c, bool active){
-    if (!c->isAlive()) return;
+    if (!c->isAlive()){
+        return;
+    }
 
     if (DRAW_SPRITES){
         c->draw(w);
-    } 
-
-    else{sf::CircleShape body(16.f);
-    body.setOrigin(sf::Vector2f{16.f, 16.f});
-    body.setPosition(c->getPosition());
-    body.setFillColor(elementColor(c->getElement()));
-    if (active){
-        body.setOutlineColor(sf::Color::White);
-        body.setOutlineThickness(3.f);
     }
-    w.draw(body);}
-    
-    
+    else{
+        sf::CircleShape body(16.f);
+        body.setOrigin(sf::Vector2f{16.f, 16.f});
+        body.setPosition(c->getPosition());
+        body.setFillColor(elementColor(c->getElement()));
+        if (active){
+            body.setOutlineColor(sf::Color::White);
+            body.setOutlineThickness(3.f);
+        }
+        w.draw(body);
+    }
 
     if (active){
+        // Place the center of the ring at the character's position. Its radius matches attack range.
         sf::CircleShape marker(ATTACK_RANGE);
         marker.setOrigin(sf::Vector2f{ATTACK_RANGE, ATTACK_RANGE});
         marker.setPosition(c->getPosition());
@@ -259,7 +260,16 @@ void drawCharacter(sf::RenderWindow& w, Character* c, bool active){
     }
 }
 
-}  // namespace end
+// Create a fresh fight and report setup errors to the console.
+Scene* createScene(){
+    try{
+        return new Scene();
+    }
+    catch (const std::string& message){
+        std::cerr << message << std::endl;
+        return nullptr;
+    }
+}
 
 // main
 int main(){
@@ -284,7 +294,8 @@ int main(){
     if (!hasFont) std::cout << "(no system font found - HUD text disabled, see console for the log)" << std::endl;
     const sf::Font* fontPtr = hasFont ? &font : nullptr;
 
-    std::unique_ptr<Scene> scene = std::make_unique<Scene>();
+    Scene* scene = createScene();
+    if (!scene) return 1;
 
     enum class State { Playing, Won, Lost };
     State state = State::Playing;
@@ -309,9 +320,10 @@ int main(){
                     window.close();
                 }
                 else if (key->code == sf::Keyboard::Key::R){
-                    scene.reset();
+                    delete scene;
                     g_log.clear();
-                    scene = std::make_unique<Scene>();
+                    scene = createScene();
+                    if (!scene) return 1;
                     state = State::Playing;
                     say("Fight restarted");
                 }
@@ -323,28 +335,30 @@ int main(){
                     else if (key->code == sf::Keyboard::Key::Num4) switchTo(s, 3);
 
                     else if (key->code == sf::Keyboard::Key::E) useSkill(s);
-                    else if (s.actionCd <= 0.f){
+                    else if (s.actionCool <= 0.f){
                         if (key->code == sf::Keyboard::Key::Space){
                             normalAttack(s, false);
-                            s.actionCd = ACTION_COOLDOWN;
+                            s.actionCool = ACTION_COOLDOWN;
                         }
                         else if (key->code == sf::Keyboard::Key::F){
                             normalAttack(s, true);
-                            s.actionCd = ACTION_COOLDOWN;
+                            s.actionCool = ACTION_COOLDOWN;
                         }
                         else if (key->code == sf::Keyboard::Key::Q){
                             chargedAttack(s);
-                            s.actionCd = ACTION_COOLDOWN;
+                            s.actionCool = ACTION_COOLDOWN;
                         }
                     }
                 }
             }
         }
 
+        if (!window.isOpen()) break;
+
         // update
         if (state == State::Playing){
             Scene& s = *scene;
-            if (s.actionCd > 0.f) s.actionCd -= dt;
+            if (s.actionCool > 0.f) s.actionCool -= dt;
 
             // only active char moves
             Character* active = s.party.getActive();
@@ -446,5 +460,6 @@ int main(){
         }
         window.display();
     }
+    delete scene;
     return 0;
 }
