@@ -294,6 +294,22 @@ int main(){
     if (!hasFont) std::cout << "(no system font found - HUD text disabled, see console for the log)" << std::endl;
     const sf::Font* fontPtr = hasFont ? &font : nullptr;
 
+    sf::Texture bgTexture;
+    std::optional<sf::Sprite> bgSprite;
+    if (bgTexture.loadFromFile("assets/background.png")){
+        bgSprite.emplace(bgTexture);
+        sf::Vector2u bgSize = bgTexture.getSize();
+        if (bgSize.x > 0 && bgSize.y > 0){
+            bgSprite->setScale(sf::Vector2f{
+                static_cast<float>(WIN_W) / static_cast<float>(bgSize.x),
+                static_cast<float>(WIN_H) / static_cast<float>(bgSize.y)
+            });
+        }
+    }
+    else{
+        std::cout << "Could not load assets/background.png" << std::endl;
+    }
+
     Scene* scene = createScene();
     if (!scene) return 1;
 
@@ -406,6 +422,9 @@ int main(){
         // draw
         Scene& s = *scene;
         window.clear(sf::Color(24, 26, 34));
+        if (bgSprite){
+            window.draw(*bgSprite);
+        }
 
         s.boss->draw(window);
         for (int i = 0; i < s.party.getSize(); i++){
