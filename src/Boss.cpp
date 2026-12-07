@@ -1,7 +1,7 @@
 #include "Boss.hpp"
 #include "Character.hpp"
 
-Boss::Boss(sf::Vector2f position): Enemy(position, 500, 20, 40.0f), specialTimer(5.0f){}
+Boss::Boss(sf::Vector2f position): Enemy(position, 500, 20, 40.0f, "assets/mitachurl.png", 0.35f), specialTimer(5.0f){}
 
 void Boss::update(float dt){
     if (!isAlive() || dt <= 0.0f) {

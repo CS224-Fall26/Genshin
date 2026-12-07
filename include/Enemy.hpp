@@ -1,4 +1,5 @@
 #pragma once
+#include <string>
 #include "Entity.hpp"
 #include "Element.hpp"
 
@@ -15,6 +16,9 @@ protected:
     float lastElementTimer;
     float prismTimer;
     static int enemyCount;
+    sf::Texture texture;
+    sf::Sprite sprite;
+    bool hasSprite;
 
 
     void updateTimers(float dt);
@@ -23,7 +27,9 @@ protected:
     void attackTarget(float range, float cooldown);
     void drawBody(sf::RenderWindow& window, float radius, const sf::Color& color);
 public:
-    Enemy(sf::Vector2f position, int maxHp, int damage, float speed);
+    Enemy(sf::Vector2f position, int maxHp, int damage, float speed, const std::string& imagePath = "", float spriteScale = 0.25f);
+    Enemy(const Enemy&) = delete;
+    Enemy& operator=(const Enemy&) = delete;
     ~Enemy() override;
     void takeDamage(int amount) override;
     void takeDamage(int amount, const Element& element) override;

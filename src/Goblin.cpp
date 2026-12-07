@@ -1,6 +1,6 @@
 #include "Goblin.hpp"
 
-Goblin::Goblin(sf::Vector2f position): Enemy(position, 100, 10, 100.0f){}
+Goblin::Goblin(sf::Vector2f position): Enemy(position, 100, 10, 100.0f, "assets/hilichurl.png", 0.22f){}
 
 void Goblin::update(float dt){
     if (!isAlive() || dt <= 0.0f) {

@@ -1,6 +1,6 @@
 #include "Slime.hpp"
 
-Slime::Slime(sf::Vector2f position): Enemy(position, 60, 5, 55.0f){}
+Slime::Slime(sf::Vector2f position): Enemy(position, 60, 5, 55.0f, "assets/slime.png", 0.16f){}
 
 void Slime::update(float dt){
     if (!isAlive() || dt <= 0.0f) {

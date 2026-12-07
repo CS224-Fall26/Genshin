@@ -1,13 +1,26 @@
 #include "Enemy.hpp"
 #include "Character.hpp"
 #include <cmath>
+#include <iostream>
+using namespace std;
 
 int Enemy::enemyCount=0;
 
-Enemy::Enemy(sf::Vector2f position, int maxHp, int damage, float speed): Entity(position, maxHp), target(nullptr),
-    damage(damage), speed(speed), attackTimer(0.0f), lastElement(ElementType::None), lastElementTimer(0.0f), prismTimer(0.0f)
-{
+Enemy::Enemy(sf::Vector2f position, int maxHp, int damage, float speed, const std::string& imagePath, float spriteScale): Entity(position, maxHp), target(nullptr), damage(damage), speed(speed), attackTimer(0.0f), lastElement(ElementType::None), lastElementTimer(0.0f), prismTimer(0.0f), sprite(texture), hasSprite(false){
     enemyCount++;
+    if (!imagePath.empty()) {
+        if (texture.loadFromFile(imagePath)) {
+            sprite.setTexture(texture, true);
+            sf::Vector2u size = texture.getSize();
+            sprite.setOrigin(sf::Vector2f{size.x/2.f, size.y/2.f});
+            sprite.setScale(sf::Vector2f{spriteScale, spriteScale});
+            hasSprite = true;
+
+        }
+        else {
+            cout << "Could not load " << imagePath << std::endl;
+        }
+    }
 }
 
 Enemy::~Enemy(){
@@ -155,7 +168,19 @@ int Enemy::getEnemyCount(){
 }
 
 void Enemy::drawBody(sf::RenderWindow& window, float radius, const sf::Color& color){
-    if (!isAlive()) {
+    if (!isAlive()){
+        return;
+    }
+
+    if (hasSprite){
+        sprite.setPosition(position);
+        if (hasPrism()) {
+            sprite.setColor(sf::Color(200, 120, 255));
+        }
+        else {
+            sprite.setColor(sf::Color::White);
+        }
+        window.draw(sprite);
         return;
     }
 
