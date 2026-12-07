@@ -292,6 +292,97 @@ void drawCharacter(sf::RenderWindow& w, Character* c, bool active){
     }
 }
 
+// end screens (win / lose)
+// draws text centred horizontally on the window
+void drawCenteredText(sf::RenderWindow& w, const sf::Font* font, const std::string& str, float y,
+                      unsigned size, sf::Color color){
+    if (!font){
+        return;
+    }
+    sf::Text text(*font, str, size);
+    sf::FloatRect bounds = text.getLocalBounds();
+    text.setPosition(sf::Vector2f{WIN_W / 2.f - bounds.size.x / 2.f - bounds.position.x, y});
+    text.setFillColor(color);
+    w.draw(text);
+}
+
+// dark overlay + panel with the result. won = true for the win screen, false for the lose screen
+void drawEndScreen(sf::RenderWindow& w, const sf::Font* font, bool won, int waveReached, float seconds){
+    // darken the whole arena behind the panel
+    sf::RectangleShape dim(sf::Vector2f{(float)WIN_W, (float)WIN_H});
+    dim.setFillColor(sf::Color(0, 0, 0, 170));      // 4th number = transparency
+    w.draw(dim);
+
+    // green for a win, red for a loss
+    sf::Color accent = won ? sf::Color(120, 255, 140) : sf::Color(255, 110, 110);
+
+    // panel in the middle of the screen
+    sf::RectangleShape panel(sf::Vector2f{560.f, 320.f});
+    panel.setOrigin(sf::Vector2f{280.f, 160.f});
+    panel.setPosition(sf::Vector2f{WIN_W / 2.f, WIN_H / 2.f});
+    panel.setFillColor(sf::Color(20, 22, 30, 235));
+    panel.setOutlineColor(accent);
+    panel.setOutlineThickness(3.f);
+    w.draw(panel);
+
+    float top = WIN_H / 2.f - 160.f;
+    drawCenteredText(w, font, won ? "VICTORY" : "DEFEAT", top + 30.f, 64, accent);
+
+    std::string result;
+    if (won){
+        result = "All waves cleared - the boss is down!";
+    }
+    else{
+        result = "The party fell on wave " + std::to_string(waveReached) + "/" + std::to_string(Wave::TOTAL_WAVES);
+    }
+    drawCenteredText(w, font, result, top + 130.f, 22, sf::Color::White);
+
+    // time as minutes:seconds, e.g. 2:05
+    int minutes = (int)seconds / 60;
+    int secs = (int)seconds % 60;
+    std::string time = "Time: " + std::to_string(minutes) + ":" + (secs < 10 ? "0" : "") + std::to_string(secs);
+    drawCenteredText(w, font, time, top + 170.f, 20, sf::Color(180, 180, 180));
+
+    drawCenteredText(w, font, "Press R to play again   |   Esc to quit", top + 250.f, 20, sf::Color(210, 210, 210));
+}
+
+// home screen: title, the party, controls, and how to start
+void drawMenu(sf::RenderWindow& w, const sf::Font* font, Party& party){
+    // darken the background picture so the text is easy to read
+    sf::RectangleShape dim(sf::Vector2f{(float)WIN_W, (float)WIN_H});
+    dim.setFillColor(sf::Color(0, 0, 0, 150));
+    w.draw(dim);
+
+    drawCenteredText(w, font, "GENSHIN COMPACT", 90.f, 72, sf::Color(255, 215, 120));
+    drawCenteredText(w, font, "Survive 3 waves, then defeat the boss", 185.f, 22, sf::Color(220, 220, 220));
+
+    // the party, each name in its element colour
+    drawCenteredText(w, font, "Your party", 250.f, 20, sf::Color(170, 170, 170));
+    float y = 282.f;
+    for (int i = 0; i < party.getSize(); i++){
+        Character* c = party.getMember(i);
+        std::string line = "[" + std::to_string(i + 1) + "]  " + c->getName() + "  (" + c->getElement().getName() + ")";
+        drawCenteredText(w, font, line, y, 20, elementColor(c->getElement()));
+        y += 28.f;
+    }
+
+    // controls
+    drawCenteredText(w, font, "WASD move   |   SPACE attack   |   F elemental   |   Q charged   |   E skill   |   1-4 switch",
+                     430.f, 16, sf::Color(170, 170, 170));
+
+    // start button
+    sf::RectangleShape button(sf::Vector2f{360.f, 60.f});
+    button.setOrigin(sf::Vector2f{180.f, 30.f});
+    button.setPosition(sf::Vector2f{WIN_W / 2.f, 530.f});
+    button.setFillColor(sf::Color(40, 120, 70));
+    button.setOutlineColor(sf::Color(120, 255, 140));
+    button.setOutlineThickness(3.f);
+    w.draw(button);
+    drawCenteredText(w, font, "Press ENTER to start", 514.f, 24, sf::Color::White);
+
+    drawCenteredText(w, font, "Esc to quit", 600.f, 18, sf::Color(170, 170, 170));
+}
+
 // Create a fresh fight and report setup errors to the console.
 Scene* createScene(){
     try{
@@ -345,11 +436,10 @@ int main(){
     Scene* scene = createScene();
     if (!scene) return 1;
 
-    enum class State { Playing, Won, Lost };
-    State state = State::Playing;
+    enum class State { Menu, Playing, Won, Lost };
+    State state = State::Menu;              // the game opens on the home screen
+    float playTime = 0.f;                   // seconds spent in this fight, shown on the end screens
 
-    say("Fight started: Walk up to the boss (WASD).");
-    startWave(*scene, 1);
 
     sf::Clock clock;
     
@@ -368,12 +458,21 @@ int main(){
                 if (key->code == sf::Keyboard::Key::Escape){
                     window.close();
                 }
+                else if (state == State::Menu){
+                    if (key->code == sf::Keyboard::Key::Enter){
+                        state = State::Playing;
+                        playTime = 0.f;
+                        say("Fight started: Walk up to the boss (WASD).");
+                        startWave(*scene, 1);
+                    }
+                }
                 else if (key->code == sf::Keyboard::Key::R){
                     delete scene;
                     g_log.clear();
                     scene = createScene();
                     if (!scene) return 1;
                     state = State::Playing;
+                    playTime = 0.f;
                     say("Fight restarted");
                     startWave(*scene, 1);
                 }
@@ -408,6 +507,7 @@ int main(){
         // update
         if (state == State::Playing){
             Scene& s = *scene;
+            playTime += dt;
             if (s.actionCool > 0.f) s.actionCool -= dt;
 
             // only active char moves
@@ -473,6 +573,12 @@ int main(){
             window.draw(*bgSprite);
         }
 
+        if (state == State::Menu){
+            drawMenu(window, fontPtr, s.party);
+            window.display();
+            continue;                       // skip the arena until the fight starts
+        }
+
         s.wave->draw(window);
         for (int i = 0; i < s.party.getSize(); i++){
             Character* c = s.party.getMember(i);
@@ -529,10 +635,11 @@ int main(){
         }
 
         drawText(window, fontPtr, "WASD move | 1/2 switch | SPACE attack | F elemental | Q charged | E skill | R restart | ESC quit",12.f, WIN_H - 28.f, 15, sf::Color(150, 150, 150));
-        if (state != State::Playing){
-            drawText(window, fontPtr, state == State::Won ? "VICTORY  -  press R" : "DEFEAT  -  press R",
-                     WIN_W / 2.f - 130.f, WIN_H / 2.f - 20.f, 36,
-                     state == State::Won ? sf::Color(120, 255, 140) : sf::Color(255, 110, 110));
+        if (state == State::Won){
+            drawEndScreen(window, fontPtr, true, s.wave->getNumber(), playTime);
+        }
+        else if (state == State::Lost){
+            drawEndScreen(window, fontPtr, false, s.wave->getNumber(), playTime);
         }
         window.display();
     }
