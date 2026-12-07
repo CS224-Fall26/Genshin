@@ -22,12 +22,14 @@
 #include "Enemy.hpp"
 #include "Mitya.hpp"
 #include "Party.hpp"
+#include "Wave.hpp"
 
 const unsigned WIN_W = 1280;
 const unsigned WIN_H = 720;
 const float ATTACK_RANGE = 200.f;     // how close the active character must be to hit the boss
 const float ACTION_COOLDOWN = 0.35f;
 const bool DRAW_SPRITES = true;
+const float WAVE_BREAK = 3.f;          // seconds between waves
 
 // message log
 std::vector<std::string> g_log;
@@ -50,7 +52,7 @@ class Scene{
 private:
     Character* characters[Party::MAX_MEMBERS];
     void deleteFighters(){
-        delete boss;
+        delete wave;      // the wave deletes its own enemies
         for (Character* character : characters){
             delete character;
         }
@@ -58,12 +60,12 @@ private:
 public:
     Party party;
     Mitya* mitya;
-    Boss* boss;
-    std::vector<Enemy*> enemies;
+    Wave* wave;                     // the wave being fought right now
+    std::vector<bool> hadPrism;     // for each enemy: did it have a prism last frame?
     int bossMaxHp;
-    bool ifbossPrism;
+    float breakTimer;               // > 0 means we are waiting for the next wave
     float actionCool;
-    Scene() : characters{}, mitya(nullptr), boss(nullptr), bossMaxHp(0), ifbossPrism(false), actionCool(0.f){
+    Scene() : characters{}, mitya(nullptr), wave(nullptr), bossMaxHp(0), breakTimer(0.f), actionCool(0.f){
         try{
             characters[0] = CharacterFactory::create("mitya", sf::Vector2f{300.f, 300.f});
             characters[1] = CharacterFactory::create("odette", sf::Vector2f{300.f, 420.f});
@@ -81,10 +83,6 @@ public:
             if (!mitya){
                 throw std::string("CharacterFactory did not build Mitya for the first party slot");
             }
-            boss = new Boss(sf::Vector2f{950.f, 360.f});
-            bossMaxHp = boss->getHp();
-            boss->setTarget(party.getActive());
-            enemies.push_back(boss);
         }
         catch (...){
             deleteFighters();
@@ -96,8 +94,25 @@ public:
     }
 };
 
+// waves
+void startWave(Scene& s, int number){
+    delete s.wave;                          // old wave (and its enemies) is deleted here
+    s.wave = new Wave(number);
+    s.wave->setTarget(s.party.getActive());
+    s.hadPrism.assign(s.wave->getEnemies().size(), false);
+    s.breakTimer = 0.f;
+
+    if (s.wave->isBossWave()){
+        s.bossMaxHp = s.wave->getBoss()->getHp();
+        say("WAVE " + std::to_string(number) + " - THE BOSS IS HERE!");
+    }
+    else{
+        say("WAVE " + std::to_string(number) + " - " + std::to_string(s.wave->aliveCount()) + " enemies incoming");
+    }
+}
+
 void retarget(Scene& s){
-    s.boss->setTarget(s.party.getActive());
+    s.wave->setTarget(s.party.getActive());
 }
 
 void switchTo(Scene& s, int index){
@@ -117,27 +132,39 @@ void switchTo(Scene& s, int index){
     }
 }
 
-bool inRange(Scene& s, Character* c){
-    if (distanceBetween(c->getPosition(), s.boss->getPosition()) > ATTACK_RANGE){
-        say("Out of range - move closer with WASD");
-        return false;
+// closest living enemy within ATTACK_RANGE, or nullptr if nobody is close enough
+Enemy* nearestEnemy(Scene& s, Character* c){
+    Enemy* best = nullptr;
+    float bestDistance = ATTACK_RANGE;
+    std::vector<Enemy*>& enemies = s.wave->getEnemies();
+    for (size_t i = 0; i < enemies.size(); i++){
+        if (!enemies[i]->isAlive()) continue;
+        float d = distanceBetween(c->getPosition(), enemies[i]->getPosition());
+        if (d <= bestDistance){
+            bestDistance = d;
+            best = enemies[i];
+        }
     }
-    return true;
+    if (best == nullptr){
+        say("Out of range - move closer with WASD");
+    }
+    return best;
 }
 
 void normalAttack(Scene& s, bool elemental){
     Character* c = s.party.getActive();
-    if (!c || !c->isAlive() || !s.boss->isAlive()) return;
-    if (!inRange(s, c)) return;
+    if (!c || !c->isAlive()) return;
+    Enemy* target = nearestEnemy(s, c);
+    if (target == nullptr) return;
 
-    int before = s.boss->getHp();
+    int before = target->getHp();
     if (elemental){
-        c->attack(*s.boss, c->getElement());
+        c->attack(*target, c->getElement());
     } 
     else{
-        c->attack(*s.boss);
+        c->attack(*target);
     }           
-    int dealt = before - s.boss->getHp();
+    int dealt = before - target->getHp();
 
     say(c->getName() + (elemental ? " elemental attack (" + c->getElement().getName() + ")" : " normal attack")
         + " -> " + std::to_string(dealt) + " dmg");
@@ -145,13 +172,14 @@ void normalAttack(Scene& s, bool elemental){
 
 void chargedAttack(Scene& s){
     Character* c = s.party.getActive();
-    if (!c || !c->isAlive() || !s.boss->isAlive()) return;
-    if (!inRange(s, c)) return;
+    if (!c || !c->isAlive()) return;
+    Enemy* target = nearestEnemy(s, c);
+    if (target == nullptr) return;
 
     int beaconsBefore = (c == s.mitya) ? s.mitya->getBeacons() : 0;
-    int before = s.boss->getHp();
-    c->chargedAttack(*s.boss);
-    int dealt = before - s.boss->getHp();
+    int before = target->getHp();
+    c->chargedAttack(*target);
+    int dealt = before - target->getHp();
 
     std::string line = c->getName() + " charged attack -> " + std::to_string(dealt) + " dmg";
     if (c == s.mitya) line += " (spent " + std::to_string(beaconsBefore) + " beacons)";
@@ -166,22 +194,26 @@ void useSkill(Scene& s){
         say(c->getName() + "'s skill is on cooldown");
         return;
     }
-    c->useSkill(s.enemies);
+    c->useSkill(s.wave->getEnemies());
     say(c->getName() + " used skill");
     if (c == s.mitya) say("  Mitya beacons: " + std::to_string(s.mitya->getBeacons()) + "/" + std::to_string(Mitya::MAX_BEACONS));
 }
 
 // mitya gains beacons after stellar-conduct
+// checks every enemy: if one JUST got a prism this frame, that was a stellar-conduct
 void checkReaction(Scene& s){
-    bool prismNow = s.boss->hasPrism();
-    if (prismNow && !s.ifbossPrism){
-        say("STELLAR-CONDUCT! Boss has a prism (x2 damage for 4s)");
-        if (s.mitya->isAlive()){
-            s.mitya->gainBeacon();
-            say("  Mitya gained a beacon: " + std::to_string(s.mitya->getBeacons()) + "/" + std::to_string(Mitya::MAX_BEACONS));
+    std::vector<Enemy*>& enemies = s.wave->getEnemies();
+    for (size_t i = 0; i < enemies.size(); i++){
+        bool prismNow = enemies[i]->hasPrism();
+        if (prismNow && !s.hadPrism[i]){
+            say("STELLAR-CONDUCT! Enemy has a prism (x2 damage for 4s)");
+            if (s.mitya->isAlive()){
+                s.mitya->gainBeacon();
+                say("  Mitya gained a beacon: " + std::to_string(s.mitya->getBeacons()) + "/" + std::to_string(Mitya::MAX_BEACONS));
+            }
         }
+        s.hadPrism[i] = prismNow;
     }
-    s.ifbossPrism = prismNow;
 }
 
 // drawing helpers
@@ -301,6 +333,7 @@ int main(){
     State state = State::Playing;
 
     say("Fight started: Walk up to the boss (WASD).");
+    startWave(*scene, 1);
 
     sf::Clock clock;
     
@@ -326,6 +359,7 @@ int main(){
                     if (!scene) return 1;
                     state = State::Playing;
                     say("Fight restarted");
+                    startWave(*scene, 1);
                 }
                 else if (state == State::Playing){
                     Scene& s = *scene;
@@ -369,7 +403,7 @@ int main(){
             for (int i = 0; i < s.party.getSize(); i++){
                 Character* c = s.party.getMember(i);
                 if (c->isAlive()){
-                    c->tickSkill(dt, s.enemies);
+                    c->tickSkill(dt, s.wave->getEnemies());
                 } 
             }
             if (active){
@@ -383,7 +417,7 @@ int main(){
                 }
             }
 
-            s.boss->update(dt);
+            s.wave->update(dt);
             checkReaction(s);
 
             if (active && !active->isAlive()){
@@ -397,9 +431,22 @@ int main(){
                 state = State::Lost;
                 say("DEFEAT - the party was defeated. Press R to retry.");
             }
-            else if (!s.boss->isAlive()){
-                state = State::Won;
-                say("VICTORY - the boss is down. Press R to fight again.");
+            else if (s.wave->isCleared()){
+                if (s.wave->getNumber() == Wave::TOTAL_WAVES){
+                    state = State::Won;
+                    say("VICTORY - the boss is down. Press R to fight again.");
+                }
+                else if (s.breakTimer <= 0.f){
+                    // wave just finished: start the countdown to the next one
+                    s.breakTimer = WAVE_BREAK;
+                    say("Wave " + std::to_string(s.wave->getNumber()) + " cleared! Next wave in 3 seconds...");
+                }
+                else{
+                    s.breakTimer -= dt;
+                    if (s.breakTimer <= 0.f){
+                        startWave(s, s.wave->getNumber() + 1);
+                    }
+                }
             }
         }
 
@@ -407,7 +454,7 @@ int main(){
         Scene& s = *scene;
         window.clear(sf::Color(24, 26, 34));
 
-        s.boss->draw(window);
+        s.wave->draw(window);
         for (int i = 0; i < s.party.getSize(); i++){
             Character* c = s.party.getMember(i);
             drawCharacter(window, c, c == s.party.getActive());
@@ -435,13 +482,23 @@ int main(){
             for (int i = 0; i < Mitya::MAX_BEACONS; i++) pips += (i < s.mitya->getBeacons()) ? "[*]" : "[ ]";
             drawText(window, fontPtr, pips, 12.f, y + 4.f, 16, elementColor(Element(ElementType::Electro)));
         }
-        // boss hp bar 
+        // wave info + boss hp bar (boss wave only)
         {
-            std::string title = "Boss  " + std::to_string(s.boss->getHp()) + "/" + std::to_string(s.bossMaxHp);
-            if (s.boss->hasPrism()) title += "   PRISM (x2 damage)";
-            sf::Color barColor = s.boss->hasPrism() ? sf::Color(200, 120, 255) : sf::Color(220, 70, 70);
+            std::string title = "Wave " + std::to_string(s.wave->getNumber()) + "/" + std::to_string(Wave::TOTAL_WAVES)
+                              + "   Enemies left: " + std::to_string(s.wave->aliveCount());
+            if (s.breakTimer > 0.f){
+                title = "Wave " + std::to_string(s.wave->getNumber() + 1) + " in " + std::to_string((int)s.breakTimer + 1) + "...";
+            }
             drawText(window, fontPtr, title, 440.f, 10.f, 18);
-            drawBar(window, 440.f, 36.f, 400.f, 14.f, (float)s.boss->getHp() / (float)s.bossMaxHp, barColor);
+
+            Boss* boss = s.wave->getBoss();
+            if (boss != nullptr && boss->isAlive()){
+                std::string bossTitle = "Boss  " + std::to_string(boss->getHp()) + "/" + std::to_string(s.bossMaxHp);
+                if (boss->hasPrism()) bossTitle += "   PRISM (x2 damage)";
+                sf::Color barColor = boss->hasPrism() ? sf::Color(200, 120, 255) : sf::Color(220, 70, 70);
+                drawText(window, fontPtr, bossTitle, 440.f, 36.f, 16);
+                drawBar(window, 440.f, 60.f, 400.f, 14.f, (float)boss->getHp() / (float)s.bossMaxHp, barColor);
+            }
         }
 
         // static counters + log 

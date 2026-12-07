@@ -20,7 +20,11 @@ SRC := src/Boss.cpp \
        src/Party.cpp \
        src/Weapon.cpp \
        src/main.cpp \
-       src/CharacterFactory.cpp
+       src/CharacterFactory.cpp\
+       src/Slime.cpp \
+       src/Goblin.cpp \
+       src/EnemyFactory.cpp \
+       src/Wave.cpp
 
 TARGET := game_test
 
