@@ -25,10 +25,9 @@ Wave::Wave(int number) : number(number), boss(nullptr), spawnIndex(0){
         addEnemies("goblin", 4);
     }
     else{
-        // boss wave: only the boss, in the middle-right
-        Enemy* e = EnemyFactory::create("boss", sf::Vector2f{1000.f, 360.f});
-        boss = dynamic_cast<Boss*>(e);
-        enemies.push_back(e);
+        //boss wave: only the boss
+        boss = new Boss(sf::Vector2f{1000.f, 360.f});
+        enemies.push_back(boss);
     }
 }
 
@@ -38,7 +37,7 @@ Wave::~Wave(){
     }
 }
 
-// makes `count` enemies of one type, each at the next spawn point
+// makes count enemies of one type, each at the next spawn point
 void Wave::addEnemies(const string& type, int count){
     for (int i = 0; i < count; i++){
         Enemy* e = EnemyFactory::create(type, nextSpawnPoint());
@@ -55,6 +54,7 @@ sf::Vector2f Wave::nextSpawnPoint(){
     return point;
 }
 
+// chasing our hero
 void Wave::setTarget(Character* target){
     for (size_t i = 0; i < enemies.size(); i++){
         enemies[i]->setTarget(target);

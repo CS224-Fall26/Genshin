@@ -8,15 +8,15 @@ class Boss;
 class Character;
 
 //one wave of enemies
-// wave 1: 4 slimes
-// wave 2: 3 slimes + 2 goblins
-// wave 3: 2 slimes + 4 goblins
-// wave 4: only the boss
+//wave 1: 4 slimes
+//wave 2: 3 slimes + 2 goblins
+//wave 3: 2 slimes + 4 goblins
+//wave 4: only the boss
 //
 // composition: the wave OWNS its enemies. it creates them when it starts and deletes them in its destructor
 class Wave {
     private:
-        int number;                     // which wave this is (1 to 4)
+        int number;                     //which wave this is (1 to 4)
         std::vector<Enemy*> enemies;    // every enemy in this wave
         Boss* boss;                     // points to the boss inside enemies, nullptr if no boss
         int spawnIndex;                 // which spawn point the next enemy uses
